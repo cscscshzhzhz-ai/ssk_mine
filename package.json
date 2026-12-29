@@ -1,0 +1,45 @@
+{
+  "name": "botfabrik",
+  "version": "1.0.0",
+  "description": "Mineflayer bot fleet control panel for Minecraft 1.21.11: launch several bots, chat from a top command bar, and extend everything with plugins.",
+  "author": "BotFabrik contributors",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test --test-concurrency=1",
+    "lint": "eslint .",
+    "check": "npm run lint && npm test"
+  },
+  "keywords": [
+    "minecraft",
+    "mineflayer",
+    "bot",
+    "minecraft-bot",
+    "1.21.11",
+    "control-panel",
+    "plugins",
+    "socket.io"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mineflayer": "^4.39.1",
+    "mineflayer-pathfinder": "^2.4.5",
+    "mineflayer-pvp": "^1.3.2",
+    "mineflayer-tool": "^1.2.0",
+    "socket.io": "^4.8.4",
+    "vec3": "^0.1.10"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "socket.io-client": "^4.8.4"
+  }
+}

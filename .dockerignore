@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log*
+.env
+.env.*
+.git
+.github
+.minecraft-profiles
+.tmp-*
+assets
+coverage
+docs
+examples
+test
+test-utils
+*.md
+!README.md

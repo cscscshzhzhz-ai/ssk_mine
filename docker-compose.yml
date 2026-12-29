@@ -1,0 +1,30 @@
+services:
+  botfabrik:
+    build: .
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      PANEL_PASSWORD: ${PANEL_PASSWORD:?Задайте PANEL_PASSWORD в .env}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
+      MAX_BOTS: ${MAX_BOTS:-8}
+      MC_HOST: ${MC_HOST:-host.docker.internal}
+      MC_PORT: ${MC_PORT:-25565}
+      MC_VERSION: ${MC_VERSION:-1.21.11}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ms-profiles:/app/.minecraft-profiles
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  ms-profiles:

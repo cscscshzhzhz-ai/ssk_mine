@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      prismarine:
+        patterns:
+          - mineflayer*
+          - minecraft-*
+          - prismarine-*
+      dev-dependencies:
+        dependency-type: development

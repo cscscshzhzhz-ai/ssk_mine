@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data
+.minecraft-profiles/
+logs/
+*.log
+npm-debug.log*
+
+# Build / test output
+coverage/
+dist/
+.nyc_output/
+
+# Temporary files (UI checks, downloaded test servers, archives)
+.tmp-*
+.tmp*
+*.zip
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
