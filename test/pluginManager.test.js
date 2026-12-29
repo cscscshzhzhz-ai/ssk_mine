@@ -17,8 +17,8 @@ test('built-in plugins load in dependency order and expose commands', async () =
   await manager.loadAll()
 
   assert.deepEqual(manager.errors, [])
-  assert.deepEqual(manager.plugins.map((plugin) => plugin.id), ['core', 'movement', 'inventory', 'mining', 'combat'])
-  assert.equal(registry.publicCommands().length, 24)
+  assert.deepEqual(manager.plugins.map((plugin) => plugin.id), ['core', 'auto', 'movement', 'antiafk', 'inventory', 'mining', 'combat'])
+  assert.equal(registry.publicCommands().length, 27)
 
   const movement = manager.publicPlugins().find((plugin) => plugin.id === 'movement')
   assert.equal(movement.widget.endpoint, '/api/plugins/movement/widget')

@@ -4,6 +4,8 @@ import { ensurePathfinder, normalizeItemName, pathError } from '../src/botUtils.
 
 const { goals } = pathfinderPkg
 
+const CHEST_BLOCK_NAMES = new Set(['chest', 'trapped_chest', 'barrel'])
+
 const DESTINATIONS = {
   hand: 'hand',
   'off-hand': 'off-hand',
@@ -34,6 +36,39 @@ function itemSummary(bot) {
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1])
   return { counts: sorted, slots, total: sorted.reduce((sum, [, count]) => sum + count, 0) }
+}
+
+/** Groups every stack of the inventory by item type, optionally for one type only. */
+function itemTotals(bot, itemType = null) {
+  const totals = new Map()
+  for (const item of bot.inventory.items()) {
+    if (itemType !== null && item.type !== itemType) continue
+    const entry = totals.get(item.type) || { type: item.type, name: item.name, count: 0 }
+    entry.count += item.count
+    totals.set(item.type, entry)
+  }
+  return [...totals.values()]
+}
+
+/** Resolves "<item> [count|all]" into a list of { type, name, count } entries. */
+function resolveMoves(bot, rawItem, rawCount, actionLabel) {
+  const wanted = normalizeItemName(rawItem)
+  const countText = String(rawCount ?? '1').trim().toLowerCase()
+  if (wanted === 'all') {
+    const entries = itemTotals(bot)
+    if (!entries.length) throw new CommandError(`Инвентарь пуст — ${actionLabel} нечего`)
+    return entries
+  }
+
+  const item = requireItem(bot, rawItem)
+  const total = itemTotals(bot, item.type)[0]?.count || 0
+  let count = total
+  if (countText !== 'all') {
+    const parsed = Number(countText)
+    if (!Number.isInteger(parsed) || parsed < 1) throw new CommandError('Количество должно быть целым числом или all')
+    count = Math.min(parsed, total)
+  }
+  return [{ type: item.type, name: item.name, count }]
 }
 
 export default {
@@ -87,21 +122,77 @@ export default {
       }
     },
     drop: {
-      description: 'Выбросить предмет из инвентаря',
+      description: 'Выбросить предмет из инвентаря; item или count = all выбрасывает всё',
       aliases: ['toss'],
       params: [
-        { name: 'item', type: 'string', label: 'Предмет', placeholder: 'dirt' },
-        { name: 'count', type: 'integer', label: 'Количество', default: 1, min: 1, max: 64, placeholder: '1' }
+        { name: 'item', type: 'string', label: 'Предмет или all', placeholder: 'dirt или all' },
+        { name: 'count', type: 'string', label: 'Количество или all', default: '1', placeholder: '1 или all' }
       ],
       async run({ bot, args }) {
-        const item = requireItem(bot, args.item)
-        const count = Math.min(args.count, item.count)
-        try {
-          await bot.toss(item.type, null, count)
-        } catch (error) {
-          throw new CommandError(`Не удалось выбросить ${item.name}: ${error.message}`)
+        const entries = resolveMoves(bot, args.item, args.count, 'выбрасывать')
+        const dropped = []
+        for (const entry of entries) {
+          try {
+            await bot.toss(entry.type, null, entry.count)
+          } catch (error) {
+            throw new CommandError(`Не удалось выбросить ${entry.name}: ${error.message}`)
+          }
+          dropped.push(`${entry.name} ×${entry.count}`)
         }
-        return `Выброшено: ${item.name} ×${count}${count < args.count ? ` (в стопке только ${item.count})` : ''}`
+        return `Выброшено: ${dropped.join(', ')}`
+      }
+    },
+    chest: {
+      description: 'Положить предметы в сундук рядом; item или count = all кладёт всё',
+      aliases: ['deposit', 'put'],
+      params: [
+        { name: 'item', type: 'string', label: 'Предмет или all', placeholder: 'dirt или all' },
+        { name: 'count', type: 'string', label: 'Количество или all', default: '1', placeholder: '1 или all' },
+        { name: 'radius', type: 'number', label: 'Радиус поиска', default: 8, min: 2, max: 32, placeholder: '8' }
+      ],
+      async run({ bot, args }) {
+        const entries = resolveMoves(bot, args.item, args.count, 'класть в сундук')
+        const block = bot.findBlock({
+          matching: (candidate) => Boolean(candidate) && CHEST_BLOCK_NAMES.has(candidate.name),
+          maxDistance: args.radius
+        })
+        if (!block) throw new CommandError(`Сундук не найден в радиусе ${args.radius} блоков`)
+
+        if (bot.entity.position.distanceTo(block.position) > 4) {
+          ensurePathfinder(bot)
+          try {
+            await bot.pathfinder.goto(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2))
+          } catch (error) {
+            throw pathError(error, 'Не удалось подойти к сундуку')
+          }
+        }
+
+        let chest
+        try {
+          chest = await bot.openContainer(block)
+        } catch (error) {
+          throw new CommandError(`Не удалось открыть сундук: ${error.message}`)
+        }
+
+        const stored = []
+        try {
+          for (const entry of entries) {
+            try {
+              await chest.deposit(entry.type, null, entry.count)
+            } catch (error) {
+              const reason = /destination full/i.test(String(error.message)) ? 'в сундуке нет свободного места' : error.message
+              throw new CommandError(`Не удалось положить ${entry.name}: ${reason}`)
+            }
+            stored.push(`${entry.name} ×${entry.count}`)
+          }
+        } finally {
+          try {
+            chest.close()
+          } catch {
+            // The chest window may already be closed by the server.
+          }
+        }
+        return `В сундук положено: ${stored.join(', ')}`
       }
     },
     use: {

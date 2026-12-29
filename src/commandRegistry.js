@@ -94,6 +94,10 @@ export class CommandRegistry {
         if (parameterNames.has(param.name)) throw new Error(`Параметр «${param.name}» повторяется в команде /${name}`)
         parameterNames.add(param.name)
       }
+      const rest = Boolean(rawDef.rest)
+      if (rest && params.length > 1) {
+        throw new Error(`Команда /${name} с rest=true может иметь не более одного параметра`)
+      }
 
       for (const key of [name, ...aliases]) {
         if (reserved.has(key)) throw new Error(`Команда или алиас /${key} из плагина ${plugin.id} уже заняты`)
@@ -106,6 +110,7 @@ export class CommandRegistry {
         aliases,
         description: rawDef.description ? String(rawDef.description) : String(rawDef.summary || 'Без описания'),
         hidden: Boolean(rawDef.hidden),
+        rest,
         params,
         run: rawDef.run
       }
@@ -148,6 +153,7 @@ export class CommandRegistry {
         description: command.description,
         usage: command.usage,
         hidden: command.hidden,
+        rest: command.rest,
         params: command.params
       }))
   }

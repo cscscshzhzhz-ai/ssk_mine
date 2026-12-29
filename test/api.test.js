@@ -44,7 +44,7 @@ test('REST API, plugin routes and realtime fleet events work end-to-end', async 
     let res = await http(baseUrl, '/api/state')
     assert.equal(res.status, 200)
     assert.deepEqual(res.data.bots, [])
-    assert.deepEqual(res.data.plugins.map((plugin) => plugin.id), ['core', 'movement', 'inventory', 'mining', 'combat'])
+    assert.deepEqual(res.data.plugins.map((plugin) => plugin.id), ['core', 'auto', 'movement', 'antiafk', 'inventory', 'mining', 'combat'])
     assert.deepEqual(res.data.pluginErrors, [])
     assert.equal(res.data.config.defaultVersion, '1.21.11')
     assert.ok(res.data.config.versions.includes('1.21.11'))
@@ -52,7 +52,7 @@ test('REST API, plugin routes and realtime fleet events work end-to-end', async 
 
     res = await http(baseUrl, '/api/plugins')
     assert.equal(res.status, 200)
-    assert.equal(res.data.plugins.length, 5)
+    assert.equal(res.data.plugins.length, 7)
 
     // Plugin-owned HTTP routes are mounted under /api/plugins/<id> and receive services.
     res = await http(baseUrl, '/api/plugins/inventory/widget?botId=missing')

@@ -31,6 +31,13 @@ function makeRegistry() {
       ping: {
         params: [],
         run() {}
+      },
+      script: {
+        rest: true,
+        params: [
+          { name: 'script', type: 'string', label: 'Script' }
+        ],
+        run() {}
       }
     }
   })
@@ -81,6 +88,18 @@ test('parseCommandInput reports unknown commands, missing and extra arguments', 
   assert.throws(() => parseCommandInput('goto 1 2 3 4 5', registry), /Лишние аргументы/)
   assert.throws(() => parseCommandInput('goto 1 2 3 99', registry), /не может быть больше 16/)
   assert.throws(() => parseCommandInput('goto one 2 3', registry), /должен быть числом/)
+})
+
+test('rest commands keep the whole line as one parameter', () => {
+  const registry = makeRegistry()
+  const parsed = parseCommandInput('script /come Sells, /come Sells2', registry)
+  assert.equal(parsed.command.name, 'script')
+  assert.deepEqual(parsed.params, { script: '/come Sells, /come Sells2' })
+
+  const quoted = parseCommandInput('script /chat "hello, world", /jump', registry)
+  assert.deepEqual(quoted.params, { script: '/chat "hello, world", /jump' })
+  assert.throws(() => parseCommandInput('script', registry), /Не хватает параметра «Script»/)
+  assert.throws(() => registry.registerPlugin({ id: 'badrest', commands: { bad: { rest: true, params: [{ name: 'a' }, { name: 'b' }], run() {} } } }), /не более одного параметра/)
 })
 
 test('normalizeActionParams validates API payloads and booleans', () => {

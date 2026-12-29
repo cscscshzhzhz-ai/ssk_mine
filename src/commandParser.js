@@ -126,10 +126,28 @@ function coercePositional(command, tokens) {
 }
 
 export function parseCommandInput(body, registry) {
-  const tokens = tokenize(body)
-  if (!tokens.length) throw new CommandError('Пустая команда')
-  const def = registry.resolve(tokens[0])
-  if (!def) throw new CommandError(`Команда «/${tokens[0]}» не найдена. Введите /help, чтобы увидеть список`)
+  const raw = String(body ?? '').trim()
+  if (!raw) throw new CommandError('Пустая команда')
+  const head = raw.match(/^\S+/)[0]
+  const def = registry.resolve(head)
+  if (!def) throw new CommandError(`Команда «/${head}» не найдена. Введите /help, чтобы увидеть список`)
+
+  // Commands marked with rest=true take the whole remainder of the line as one
+  // parameter. This lets /auto accept "/come Sells, /come Sells2" without
+  // quoting every step, while the tokenizer still handles ordinary commands.
+  if (def.rest) {
+    const rest = raw.slice(head.length).trim()
+    const params = {}
+    if (def.params.length === 1) {
+      const value = coerceValue(def.params[0], rest)
+      if (value !== undefined) params[def.params[0].name] = value
+    } else if (rest) {
+      throw new CommandError(`Лишние аргументы. Использование: ${def.usage}`)
+    }
+    return { command: def, params }
+  }
+
+  const tokens = tokenize(raw)
   return { command: def, params: coercePositional(def, tokens.slice(1)) }
 }
 

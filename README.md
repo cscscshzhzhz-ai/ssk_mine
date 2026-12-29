@@ -129,13 +129,26 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | `/look <x> <y> <z>` | — | Посмотреть на точку. |
 | `/look_player <player>` | — | Посмотреть на игрока. |
 
+### Анти-АФК (`antiafk`)
+
+| Команда | Алиасы | Что делает |
+| --- | --- | --- |
+| `/antiafk [state] [radius]` | `afk` | `on`, `off`, `toggle` (по умолчанию) или `status`. Бот раз в 1–60 секунд (случайно) делает короткий шаг в радиусе `radius` (по умолчанию 3 блока), а следующим шагом возвращается ровно в исходную точку. |
+
+### Автоскрипты (`auto`)
+
+| Команда | Алиасы | Что делает |
+| --- | --- | --- |
+| `/auto <script>` | `script` | Выполняет команды по очереди через запятую: `/auto /come Sells, /come Sells2`. Шаг `wait 2` — пауза 2 секунды, текст без `/` уходит в чат. |
+
 ### Инвентарь (`inventory`)
 
 | Команда | Алиасы | Что делает |
 | --- | --- | --- |
 | `/inventory` | `inv` | Список предметов и занятых слотов. |
 | `/equip <item> [destination]` | — | Экипировать предмет: `hand`, `off-hand`, `head`, `torso`, `legs`, `feet`. |
-| `/drop <item> [count]` | `toss` | Выбросить до 64 предметов из первой подходящей стопки. |
+| `/drop <item|all> [count|all]` | `toss` | Выбросить предмет; `all` вместо предмета — весь инвентарь, `all` вместо количества — все стопки этого предмета. |
+| `/chest <item|all> [count|all] [radius]` | `deposit`, `put` | Подойти к ближайшему сундуку/бочке (радиус по умолчанию 8) и положить предметы; `all` кладёт всё. |
 | `/use [item]` | — | Съесть еду или активировать предмет (лук, зелье, жемчуг). |
 | `/release` | — | Перестать использовать предмет в руке. |
 | `/craft <item> [count]` | — | Скрафтить; при необходимости подойдёт к верстаку в радиусе 16 блоков. |
@@ -166,6 +179,10 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 /equip diamond_pickaxe hand
 /attack zombie 16
 /stop
+/antiafk on
+/auto /come Sells, /come Sells2
+/drop dirt all
+/chest all all
 //list
 /chat /tp 123 123 123
 ```
@@ -284,7 +301,7 @@ docker run --rm -p 3000:3000 --env-file .env -e HOST=0.0.0.0 botfabrik
 │  ├─ config.js          .env и значения по умолчанию
 │  ├─ errors.js          AppError / CommandError
 │  └─ logger.js          компактный логгер
-├─ plugins/              встроенные плагины: core, movement, inventory, mining, combat
+├─ plugins/              встроенные плагины: core, auto, movement, antiafk, inventory, mining, combat
 ├─ public/               index.html, styles.css, js/, fonts/, favicon.svg
 ├─ docs/                 PLUGINS.md, API.md
 ├─ examples/plugins/     пример внешнего плагина
