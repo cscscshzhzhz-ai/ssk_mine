@@ -14,6 +14,7 @@
 - Тёмный адаптивный интерфейс без сборщика; собственные шрифты Onest, Unbounded и JetBrains Mono.
 - Документация: README, `docs/PLUGINS.md`, `docs/API.md`, пример плагина.
 - Инфраструктура: ESLint, 13 тестов на `node:test`, CI для Node 22/24, Dockerfile, docker-compose, Dependabot.
+- Windows-запускатор `start.bat`: проверка Node.js, установка зависимостей, запуск панели и открытие браузера.
 
 ### Известные ограничения
 
