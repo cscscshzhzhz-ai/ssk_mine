@@ -137,7 +137,12 @@ export class CommandService {
       lines.push('', `${plugin?.name || pluginId}:`)
       for (const command of list) lines.push(`  ${command.usage} — ${command.description}`)
     }
-    lines.push('', 'Обычный текст без «/» уходит в общий чат.', '«//команда» отправляет серверную команду, например //list или //tp Steve 0 64 0.')
+    lines.push(
+      '',
+      'Обычный текст без «/» уходит в общий чат.',
+      '«//команда» отправляет серверную команду, например //list или //tp Steve 0 64 0.',
+      '«/chat ...» отправляет остаток строки как есть: /chat /reg пароль — команда серверу, /chat привет — сообщение в чат.'
+    )
     return lines.join('\n')
   }
 }

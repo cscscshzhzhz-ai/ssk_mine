@@ -509,7 +509,7 @@ export function updateComposer() {
   refs.commandSend.disabled = available === 0
   refs.targetSelect.disabled = store.bots.length === 0
 
-  let hint = 'Текст без «/» уходит в чат · «/команда» — плагинам · «//команда» — серверу'
+  let hint = 'Текст — в чат · «/команда» — плагинам · «//команда» или «/chat …» — серверу'
   let warning = false
   if (!store.bots.length) {
     hint = 'Флот пуст — добавьте бота, чтобы отправлять сообщения и команды'

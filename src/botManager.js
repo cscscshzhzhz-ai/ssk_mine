@@ -7,6 +7,11 @@ import { describeConnectionError, describeEndReason, flattenReason, round } from
 const AUTH_MODES = new Set(['offline', 'microsoft'])
 const FEED_KINDS = new Set(['chat', 'system', 'action', 'out', 'error'])
 const MAX_FEED_TEXT = 2000
+const HOST_PATTERN = /^[A-Za-z0-9._:\-[\]]+$/
+// Proxy networks such as BungeeCord/CheatBungee move a player to the game
+// server with a "transfer" packet. Cap the chain so a misbehaving proxy cannot
+// spin the bot forever.
+const MAX_TRANSFERS = 3
 
 function chatVariants(author, text) {
   const name = String(author ?? '')
@@ -63,7 +68,7 @@ export class BotManager extends EventEmitter {
     }
 
     const host = (typeof input.host === 'string' ? input.host.trim() : '') || this.config.mcHost
-    if (host.length > 253 || !/^[A-Za-z0-9._:\-[\]]+$/.test(host)) {
+    if (host.length > 253 || !HOST_PATTERN.test(host)) {
       throw new AppError('Некорректный адрес сервера: укажите IP или домен без протокола и пробелов', { code: 'validation_error' })
     }
 
@@ -116,7 +121,8 @@ export class BotManager extends EventEmitter {
       lastErrorFeed: null,
       lastErrorFeedAt: 0,
       recentChats: [],
-      spawnCount: 0
+      spawnCount: 0,
+      transferHops: 0
     }
     this.bots.set(record.id, record)
     this.logger.info(`Бот «${record.name}» добавлен: ${record.host}:${record.port}, версия ${record.version}, вход ${record.auth}`)
@@ -156,7 +162,10 @@ export class BotManager extends EventEmitter {
     for (const record of this.bots.values()) this._disconnectRecord(record, { emitUpdate: false, feed: false })
   }
 
-  _launch(record) {
+  _launch(record, { host = record.host, port = record.port, transferHops = 0 } = {}) {
+    record.host = host
+    record.port = port
+    record.transferHops = transferHops
     record.status = 'connecting'
     record.error = null
     record.authPrompt = null
@@ -176,6 +185,7 @@ export class BotManager extends EventEmitter {
         username: record.username,
         version: record.version,
         auth: record.auth,
+        brand: 'vanilla',
         checkTimeoutInterval: 60_000,
         hideErrors: true,
         logErrors: false,
@@ -284,6 +294,24 @@ export class BotManager extends EventEmitter {
 
   _attach(record, bot) {
     const current = () => record.bot === bot
+    const client = bot._client
+    let transferred = false
+    if (client && typeof client.on === 'function') {
+      // Vanilla clients announce their brand while the connection is still in
+      // the configuration phase. Mineflayer only does it after login, so some
+      // proxy anti-bot gates kick the bot for staying silent. Send it at the
+      // same moment a vanilla client would.
+      client.on('state', (state) => {
+        if (!current() || state !== 'configuration') return
+        this._sendConfigurationBrand(record, client)
+      })
+      // Follow the server's redirect to the actual game server.
+      client.on('transfer', (packet) => {
+        if (!current() || transferred) return
+        transferred = true
+        this._handleTransfer(record, bot, packet)
+      })
+    }
 
     bot.on('login', () => {
       if (!current()) return
@@ -368,6 +396,53 @@ export class BotManager extends EventEmitter {
       if (!current()) return
       this._handleEnd(record, bot, reason)
     })
+  }
+
+  _sendConfigurationBrand(record, client) {
+    try {
+      if (typeof client.writeChannel !== 'function') return
+      client.writeChannel('minecraft:brand', 'vanilla')
+    } catch (error) {
+      this.logger.debug(`Бот «${record.name}»: не удалось отправить бренд клиента в configuration: ${error.message}`)
+    }
+  }
+
+  _handleTransfer(record, bot, packet) {
+    const host = typeof packet?.host === 'string' ? packet.host.trim() : ''
+    const port = Number.isInteger(packet?.port) ? packet.port : this.config.mcPort
+    if (!host || host.length > 253 || !HOST_PATTERN.test(host) || port < 1 || port > 65535) {
+      this.logger.warn(`Бот «${record.name}»: сервер прислал некорректное перенаправление (${host}:${port})`)
+      return
+    }
+    const hops = (record.transferHops || 0) + 1
+    if (hops > MAX_TRANSFERS) {
+      record.kickReason = `Сервер ${hops} раз перенаправлял бота — цепочка перенаправлений прервана`
+      this.logger.warn(`Бот «${record.name}»: ${record.kickReason}`)
+      try {
+        bot.quit('transfer.limit')
+      } catch {
+        try {
+          bot.end('disconnect.quitting')
+        } catch {
+          // The socket may already be closed.
+        }
+      }
+      return
+    }
+    this.logger.info(`Бот «${record.name}» перенаправлен сервером на ${host}:${port} (шаг ${hops})`)
+    this.pushFeed({ kind: 'system', botId: record.id, text: `Сервер перенаправил бота на ${host}:${port}` })
+    // Start the new connection before dropping the old socket: the old bot's
+    // "end" event then no longer matches record.bot and is ignored.
+    this._launch(record, { host, port, transferHops: hops })
+    try {
+      bot.quit('transfer')
+    } catch {
+      try {
+        bot.end('disconnect.quitting')
+      } catch {
+        // The socket may already be closed.
+      }
+    }
   }
 
   // -------------------------------------------------------------------- reading

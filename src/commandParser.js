@@ -8,10 +8,17 @@ const FALSE_WORDS = new Set(['false', '0', 'no', 'off', 'нет', 'выкл', '�
  *   "text"       -> public chat
  *   "/command"   -> plugin command
  *   "//command"  -> raw server command (one slash is removed)
+ *   "/chat ..."  -> the rest goes to the server verbatim: a chat message, or
+ *                   a server command when it starts with "/" (e.g. /chat /tp 1 2 3)
  */
 export function classifyInput(input) {
   const raw = String(input ?? '').trim()
   if (!raw) throw new CommandError('Введите сообщение или команду')
+  if (raw.startsWith('/chat') && (raw.length === 5 || /\s/.test(raw[5]))) {
+    const rest = raw.slice(5).trim()
+    if (!rest) throw new CommandError('После /chat напишите сообщение или команду. Например: /chat /reg пароль или /chat привет')
+    return rest.startsWith('/') ? { type: 'server', text: rest } : { type: 'chat', text: rest }
+  }
   if (raw.startsWith('//')) {
     const text = raw.slice(1)
     if (text.length < 2) throw new CommandError('Пустая серверная команда')

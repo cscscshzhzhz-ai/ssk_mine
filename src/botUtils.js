@@ -79,7 +79,36 @@ export function formatPosition(position) {
   return `${Math.floor(position.x)} ${Math.floor(position.y)} ${Math.floor(position.z)}`
 }
 
-/** Flattens a kick reason, which can be a string, JSON chat component, or array. */
+/**
+ * Text of a chat component. Handles both JSON components (1.20 and older) and
+ * NBT-encoded components, which newer protocols use for kick reasons: NBT
+ * tags look like { type: 'compound', value: { text: { type: 'string', value: '…' } } }.
+ */
+function chatComponentText(value, depth) {
+  if (value === null || value === undefined || depth > 16) return ''
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) return value.map((part) => chatComponentText(part, depth + 1)).join('')
+  if (typeof value !== 'object') return ''
+
+  // NBT tag wrapper. Only string/compound/list carry displayable text.
+  if (typeof value.type === 'string' && Object.prototype.hasOwnProperty.call(value, 'value')) {
+    if (value.type === 'string') return String(value.value ?? '')
+    if (value.type === 'compound' || value.type === 'list') return chatComponentText(value.value, depth + 1)
+    return ''
+  }
+
+  // JSON component or NBT compound mapping keyed by component field names.
+  let text = ''
+  if (Object.prototype.hasOwnProperty.call(value, 'text')) text += chatComponentText(value.text, depth + 1)
+  else if (Object.prototype.hasOwnProperty.call(value, 'translate')) text += chatComponentText(value.translate, depth + 1)
+  else if (Object.prototype.hasOwnProperty.call(value, '')) text += chatComponentText(value[''], depth + 1)
+  if (Object.prototype.hasOwnProperty.call(value, 'with')) text += chatComponentText(value.with, depth + 1)
+  if (Object.prototype.hasOwnProperty.call(value, 'extra')) text += chatComponentText(value.extra, depth + 1)
+  return text
+}
+
+/** Flattens a kick reason: a string, JSON/NBT chat component, or array of them. */
 export function flattenReason(value, depth = 0) {
   if (value === null || value === undefined || depth > 12) return ''
   if (typeof value === 'string') {
@@ -88,21 +117,12 @@ export function flattenReason(value, depth = 0) {
       try {
         return flattenReason(JSON.parse(trimmed), depth + 1)
       } catch {
-        return trimmed
+        return trimmed.replace(/\s+/g, ' ')
       }
     }
-    return trimmed
+    return trimmed.replace(/\s+/g, ' ')
   }
-  if (Array.isArray(value)) return value.map((part) => flattenReason(part, depth + 1)).join('')
-  if (typeof value === 'object') {
-    let text = ''
-    if (typeof value.text === 'string') text += value.text
-    else if (typeof value.translate === 'string') text += value.translate
-    else if (typeof value[''] === 'string') text += value['']
-    if (Array.isArray(value.with)) text += value.with.map((part) => flattenReason(part, depth + 1)).join('')
-    if (Array.isArray(value.extra)) text += value.extra.map((part) => flattenReason(part, depth + 1)).join('')
-    return text
-  }
+  if (typeof value === 'object') return chatComponentText(value, 0).replace(/\s+/g, ' ').trim()
   return String(value)
 }
 
